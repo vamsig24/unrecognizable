@@ -1,14 +1,14 @@
 {
-  "name": "unrecognizable",
+  "name": "unrecognizable-local",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Local-first goal tracker that syncs to your own Google Sheet.",
-  "engines": { "node": ">=22" },
+  "description": "Goal tracker that saves everything to a JSON file on your computer.",
+  "engines": { "node": ">=22.18" },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
+    "start": "npm run build && node server/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -36,8 +36,6 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
-    "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.2",
-    "workbox-window": "^7.4.1"
+    "vitest": "^5.1.2"
   }
 }

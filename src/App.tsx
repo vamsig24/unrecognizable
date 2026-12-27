@@ -1,9 +1,7 @@
 import { APP_NAME } from "./app-name";
 import { CalendarDays, ChartColumn, CircleCheck, Ellipsis, Flag, ListTodo, Settings as Cog, Target } from "lucide-react";
-import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
-import { HashRouter, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
-import { db, getMeta, setMeta } from "./data/db";
+import { HashRouter, NavLink, Route, Routes, useLocation } from "react-router";
 import { Analytics } from "./pages/Analytics";
 import { GoalDetail } from "./pages/GoalDetail";
 import { Goals } from "./pages/Goals";
@@ -12,10 +10,9 @@ import { Settings } from "./pages/Settings";
 import { Tasks } from "./pages/Tasks";
 import { Today } from "./pages/Today";
 import { Week } from "./pages/Week";
-import { Welcome } from "./pages/Welcome";
 import { DataProvider } from "./ui/data";
 import { cx, Dialog, ToastProvider } from "./ui/kit";
-import { SyncButton, SyncProvider, useSync } from "./ui/sync";
+import { SaveStatus, StorageProvider } from "./ui/storage";
 
 const NAV = [
   { to: "/", label: "Today", icon: CircleCheck },
@@ -40,14 +37,12 @@ const Logo = () => (
 );
 
 const Shell = () => {
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const [more, setMore] = useState(false);
   useEffect(() => {
     window.scrollTo(0, 0);
     setMore(false);
   }, [pathname]);
-  const setup = () => void navigate("/settings", { state: { setup: true } });
   return (
     <div className="md:grid md:min-h-dvh md:grid-cols-[216px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-surface p-3 md:flex">
@@ -68,12 +63,12 @@ const Shell = () => {
             </NavLink>
           ))}
         </nav>
-        <SyncButton onSetup={setup} />
+        <SaveStatus />
       </aside>
 
       <header className="sticky top-0 z-30 flex items-center justify-between border-b bg-surface px-4 py-2 md:hidden">
         <Logo />
-        <SyncButton compact onSetup={setup} />
+        <SaveStatus compact />
       </header>
       <main className="min-w-0 pb-20 md:pb-0">
         <Routes>
@@ -113,21 +108,13 @@ const Shell = () => {
   );
 };
 
-const Gate = () => {
-  const { ready } = useSync();
-  const started = useLiveQuery(async () => Boolean(await getMeta(db, "started")) || (await db.goals.count()) > 0, []);
-  if (!ready || started === undefined) return null;
-  if (!started) return <Welcome onDone={() => void setMeta(db, "started", true)} />;
-  return <Shell />;
-};
-
 export const App = () => (
   <HashRouter>
     <ToastProvider>
       <DataProvider>
-        <SyncProvider>
-          <Gate />
-        </SyncProvider>
+        <StorageProvider>
+          <Shell />
+        </StorageProvider>
       </DataProvider>
     </ToastProvider>
   </HashRouter>

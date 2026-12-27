@@ -1,20 +1,22 @@
-name: unrecognizable
+name: unrecognizable-local
 
 services:
   app:
-    build:
-      context: .
-      args:
-        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
-    image: unrecognizable
+    build: .
+    image: unrecognizable-local
     ports:
-      # Only this computer can open it. Google sign-in needs the address to stay the same.
-      - "127.0.0.1:${APP_PORT:-5173}:8080"
+      # Only this computer can open it.
+      - "127.0.0.1:${APP_PORT:-5175}:8080"
+    volumes:
+      # Your goals are saved here, as JSON files you can open.
+      - "${DATA_FOLDER:-./data}:/data"
     restart: unless-stopped
     read_only: true
-    tmpfs:
-      - /tmp
     cap_drop:
       - ALL
+    cap_add:
+      # Only to switch to the owner of the data folder when it starts.
+      - SETUID
+      - SETGID
     security_opt:
       - no-new-privileges:true

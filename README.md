@@ -1,12 +1,13 @@
-# Unrecognizable
+# Unrecognizable (local files version)
 
-Break goals into milestones and tasks, and see what to do today. It runs on your own computer with Docker, on Windows, macOS or Linux. Your goals stay in your browser and, if you sign in, in a Google Sheet in your own Drive. It's free, and it starts empty.
+Break goals into milestones and tasks, and see what to do today. It runs on your own computer with Docker, on Windows, macOS or Linux, and saves everything to a JSON file in its folder. There's no account, nothing is sent anywhere, and it's free. It starts empty.
 
-**New here?** Follow the three steps below, then read the [user guide (PDF)](docs/Unrecognizable-User-Guide.pdf) to see how each screen works.
+This is the `local-json` branch. The [main branch](https://github.com/vamsig24/unrecognizable) is the same app, but it keeps your goals in the browser and can sync them to Google Sheets.
+
+**New here?** Follow the two steps below, then read the [user guide (PDF)](docs/Unrecognizable-User-Guide.pdf) to see how each screen works.
 
 1. [Install Docker](#1-install-docker)
 2. [Start the app](#2-start-the-app)
-3. [Connect Google Sheets](#3-connect-google-sheets-optional) (optional)
 
 ## 1. Install Docker
 
@@ -87,10 +88,10 @@ You should see a version number.
 
 These commands are the same on Windows, macOS and Linux.
 
-1. Get the project folder. On its [GitHub page](https://github.com/vamsig24/unrecognizable), choose **Code › Download ZIP** and unzip it. If you use Git, you can run this instead:
+1. Get the project folder. On its [GitHub page for this version](https://github.com/vamsig24/unrecognizable/tree/local-json), check that the branch menu says **local-json**, then choose **Code › Download ZIP** and unzip it somewhere you'll keep it, because your goals are saved inside. If you use Git, you can run this instead:
 
    ```bash
-   git clone https://github.com/vamsig24/unrecognizable.git
+   git clone -b local-json https://github.com/vamsig24/unrecognizable.git unrecognizable-local
    ```
 
 2. Open a terminal in the folder that contains `docker-compose.yml`:
@@ -102,9 +103,7 @@ These commands are the same on Windows, macOS and Linux.
    docker compose up -d
    ```
 
-4. Open <http://localhost:5173>.
-
-Use that exact address each time. Your browser stores your goals under it, so a different browser or address starts empty.
+4. Open <http://localhost:5175>.
 
 ### Everyday commands
 
@@ -117,35 +116,68 @@ Run these in the same folder.
 | Update after the files change | `docker compose up -d --build` |
 | See whether it's running | `docker compose ps` |
 | See its messages | `docker compose logs` |
-| Remove it | `docker compose down --rmi all` |
+| Remove it, but keep your goals | `docker compose down --rmi all` |
 
 Unless you stop it, the app comes back whenever Docker starts. On Windows and macOS, Docker Desktop has a setting to open when you sign in.
 
-### Where your goals are kept
+## Your files
 
-Your goals are in your browser, not in Docker. Stopping, updating or removing the container doesn't delete them, but clearing your browser's site data does. Connect Google Sheets, or download a backup from **Settings** now and then.
+```
+data/unrecognizable.json    Everything: goals, milestones, tasks, completions and history
+data/backups/               A copy from each day you use the app, before each import and before clearing
+```
 
-## 3. Connect Google Sheets (optional)
+Every change saves by itself. Any browser on this computer shows the same goals, because they all use this file.
 
-Google only lets registered apps show a sign-in button, so you register your copy once in your own Google account. It's free, and you can ignore anything about billing or a free trial. The app's first page shows these same steps, with buttons to copy what you need.
+- **Keep it safe:** copy the `data` folder anywhere you like. The app keeps the newest 60 backups.
+- **Move to another computer:** stop the app, copy the `data` folder into the new copy of the app, and start it there. Or use **Settings › Download a copy** and import that file on the other computer.
+- **Go back to a backup:** copy a file from `data/backups` over `data/unrecognizable.json`, then return to the app.
+- **Use another folder:** copy `.env.example` to `.env` and set `DATA_FOLDER`. A folder that syncs, such as OneDrive or Dropbox, works if you use the app on one computer at a time.
+- **Privacy:** the file isn't encrypted, so anyone who can open your files can read it. Git ignores everything in `data`, so your goals can't be committed by accident.
 
-1. **Create a project.** Open [New project](https://console.cloud.google.com/projectcreate), type any name and choose **Create**. Check that its name shows at the top of the Google page, and keep it selected for every step below.
-2. **Turn on Sheets and Drive.** Open the [Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com) and choose **Enable**. Do the same for the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com).
-3. **Name the app.** Open [Google Auth Platform](https://console.cloud.google.com/auth/overview) and choose **Get started**. Enter `Unrecognizable` as the app name and your own email for both contacts, and choose **External** as the audience. Agree to Google's policy, then choose **Create**.
-4. **Give yourself access.** Open [Audience](https://console.cloud.google.com/auth/audience). Under **Test users**, choose **Add users**, enter the Google address you'll sign in with, and save.
-5. **Create the client ID.** Open [Clients](https://console.cloud.google.com/auth/clients) and choose **Create client**. The application type is **Web application**. Under **Authorized JavaScript origins**, choose **Add URI** and enter `http://localhost:5173`. Leave the redirect URIs empty and choose **Create**.
-6. **Paste it into the app.** Copy the client ID, which ends in `.apps.googleusercontent.com`, and save it on the app's first page. Then choose **Sign in with Google**.
+### Import JSON files
 
-When you sign in, Google may say it hasn't verified the app. That's normal, because you registered it yourself. Choose **Continue** and allow access to Drive files.
+Choose **Settings › Import JSON** and pick one or more files. The app shows what will be added and updated, and changes nothing until you confirm. Something missing from the file is never deleted. You can import:
 
-You don't need the client secret. The first sync creates a spreadsheet called "Unrecognizable goals". On another computer, use the same client ID and Google account, and the app finds that spreadsheet.
+- a copy of `unrecognizable.json`, from this computer or another one. Where both sides changed the same detail, the newest change wins.
+- a backup from the Google Sheets version (**Settings › Download backup** there).
+- a file you write yourself, like this one:
 
-- **Permission:** the app asks only for `drive.file`, which covers files it creates. It can't see the rest of your Drive.
-- **Signing in again:** Google's sign-in lasts about an hour and isn't saved, so pressing Sync may briefly open a Google window.
-- **Editing the sheet:** make changes in the app. `Goals`, `Milestones` and `Tasks` are summaries that each sync rewrites. `Completions` and `Changes` hold the real history.
-- **Long gaps:** Google deletes sign-in clients that go unused for six months, after an email warning. Your data isn't affected; create a new client if it happens.
+```json
+{
+  "goals": [
+    { "id": "run", "title": "Run a 10 km race", "category": "Health", "priority": "high", "deadline": "2027-03-01" }
+  ],
+  "milestones": [
+    { "id": "run-6k", "goalId": "run", "title": "Run 6 km", "deadline": "2027-01-15" }
+  ],
+  "tasks": [
+    { "id": "easy-run", "milestoneId": "run-6k", "title": "Easy run", "schedule": { "type": "weekly", "times": 3 } },
+    { "id": "stretch", "goalId": "run", "title": "Stretch", "schedule": { "type": "daily" } }
+  ],
+  "completions": [
+    { "taskId": "easy-run", "date": "2026-12-26" }
+  ]
+}
+```
 
-To build the client ID into the app instead of pasting it, copy `.env.example` to `.env`, fill it in, and run `docker compose up -d --build`.
+Only a title is required for a goal, plus what it belongs to for milestones and tasks, and a schedule for tasks. To update something, use the same `id`. Without an `id`, the app matches by title or adds a new item. Dates are `YYYY-MM-DD`, and a priority is `high`, `medium` or `low`.
+
+| Schedule | Means |
+| --- | --- |
+| `{ "type": "daily" }` | Every day |
+| `{ "type": "weekly", "times": 3 }` | Three times a week, on any days |
+| `{ "type": "weekdays", "days": [1, 3, 5] }` | Monday, Wednesday and Friday (Sunday is 0). Add `"every": 2` for every other week. |
+| `{ "type": "interval", "every": 3 }` | Every 3 days |
+| `{ "type": "monthly", "day": 31 }` | Once a month, or on the last day of shorter months |
+| `{ "type": "once", "date": "2027-01-20" }` | One time |
+| `{ "type": "flexible", "count": 12 }` | 12 times in total, at any time |
+
+### Edit the file directly
+
+You can also open `data/unrecognizable.json` in a text editor. Change the `goals`, `milestones`, `tasks`, `settings` or `completions` lists, save, and return to the app. It adds your edits to each item's history. Here, unlike with an import, taking an item out of a list deletes it from the app.
+
+Leave each `id` and the `changes` list as they are. If the file has a mistake, the app tells you where it is and doesn't save over it until it's fixed.
 
 ## If something goes wrong
 
@@ -154,42 +186,36 @@ To build the client ID into the app instead of pasting it, copy `.env.example` t
 | `docker` isn't recognized, or command not found | Close the terminal and open a new one. If that doesn't help, install Docker again. |
 | Cannot connect to the Docker daemon, or a "docker_engine" pipe error | Open Docker Desktop and wait until it's running. On Linux, run `sudo systemctl start docker`. |
 | Permission denied while connecting to Docker (Linux) | Do step 3 of the Linux instructions, then log out and back in. |
-| Port is already allocated, or address already in use | Something else is using 5173. Copy `.env.example` to `.env`, remove the `#` before `APP_PORT`, choose another number such as 5180, and start again. Open that address instead, and add it to your Google client. |
+| Port is already allocated, or address already in use | Something else is using 5175. Copy `.env.example` to `.env`, remove the `#` before `APP_PORT`, choose another number such as 5180, and start again. Your goals are still there at the new address. |
 | Docker Desktop says virtualization isn't enabled (Windows) | Turn on virtualization in your PC's BIOS or UEFI settings. [Docker's help page](https://docs.docker.com/desktop/troubleshoot-and-support/troubleshoot/topics/) explains how. |
-| The app looks unchanged after an update | Leave the page open for a few seconds, then reload it. The browser keeps a copy so the app can open offline. |
-| Google says "Access blocked" | Add the address you're signing in with under [Test users](https://console.cloud.google.com/auth/audience). |
-| Google says "origin_mismatch" | The address in step 5 of the Google setup must be exactly `http://localhost:5173`, with no slash at the end. |
-| Your goals are missing | Check that you're using the same browser and `http://localhost:5173`. If you connected Google, sign in and sync. |
+| "Not saved yet" in the app | The app was stopped. Start it again with `docker compose up -d`. Your changes wait in the browser and save once it's back. |
+| "There's a mistake in your data file" | Correct the line it names, or copy the newest file from `data/backups` over `data/unrecognizable.json`. |
+| The app isn't allowed to write to its data folder | Check that you own the `data` folder and can create files in it, then run `docker compose restart`. |
+| Your goals are missing | Check that you started the app from the same folder as before. Each copy of the project has its own `data` folder. |
 
 ## For developers
 
 ```
-src/core    Scheduling, progress, streaks and history. No browser or network code.
-src/data    Browser storage. Every write goes through repo.ts, which logs it.
-src/sync    Google sign-in, the Drive and Sheets calls, and two-way sync.
-src/ui      Shared interface pieces.
-src/pages   One file per screen.
-src/app-name.ts   The app's name, and which older names must stay.
-docker      Web server settings for the container.
+server        The small web server. Reads and writes the data file, and keeps backups.
+src/core      Scheduling, progress, streaks and history. No browser or file code.
+src/data      The browser's working copy. Every write goes through repo.ts, which logs it.
+src/storage   The file format, import, and keeping the browser and the file the same.
+src/ui        Shared interface pieces.
+src/pages     One file per screen.
 ```
 
-- **History comes first.** Each save adds a row describing what changed. For each field the latest change wins, so devices can sync in any order and end up the same. Completions are a separate list, and undoing one adds a row instead of erasing it.
+- **History comes first.** Each save adds a row describing what changed. For each field the latest change wins, so files can be merged in any order and end up the same. Completions are a separate list, and undoing one adds a row instead of erasing it.
+- **Saving:** the browser sends the whole file along with a tag of the version it last read. If the file has changed since, the server refuses, and the browser reads the new version, merges and tries again. The server writes a new file and swaps it in, so a crash can't leave half a file.
 - **Missed and overdue are calculated**, never stored. A "3 times a week" task is missed only when the week has too few days left.
 - **Schedule changes apply from today.** Earlier days keep the schedule they had.
 - **Progress:** one-time and "any time" tasks count what's done. Recurring tasks count what's done out of everything due by the deadline; without a deadline, they use a 28-day window. Milestones average their tasks, and goals average their milestones. Skipped days don't count against you.
-- **The container** serves static files with nginx, as a non-root user on a read-only file system, and only to this computer.
+- **The server** uses only Node's own modules. It answers only to addresses on this computer and turns away requests from other websites. In Docker it runs on a read-only file system, as the owner of the data folder.
 
-With [Node.js](https://nodejs.org) 22 or newer:
+With [Node.js](https://nodejs.org) 22.18 or newer you don't need Docker:
 
 ```bash
 npm install
-npm run dev
-npm test
-npm run build
+npm start
 ```
 
-On Linux without Node, put `scripts/node.sh` before each command to run it in Docker. The development server uses <http://localhost:5174>, so it can run next to the container. Add that address to your Google client if you want to sign in there. Tests use an in-memory copy of the Google APIs, so they need no account.
-
-## Privacy
-
-Data goes only to your browser and your Google Drive. The Google token stays in memory and is never saved.
+That builds the app and opens it to this computer at <http://localhost:5175>. For development, `npm run dev` uses <http://localhost:5176> and its own `data-dev` folder, and `npm test` runs the tests. On Linux without Node, put `scripts/node.sh` before each command to run it in Docker.

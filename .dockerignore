@@ -6,4 +6,4 @@
 !vite.config.ts
 !public
 !src
-!docker/nginx.conf
+!server

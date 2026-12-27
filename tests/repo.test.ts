@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { activeCompletions, editCount, foldRecord, nextClock } from "../src/core/log";
 import { AppDb } from "../src/data/db";
@@ -11,13 +10,6 @@ const seed = async (repo: Repo) => {
   const taskId = await repo.createTask({ milestoneId, title: "Jog", startDate: "2026-03-02", schedule: [{ from: "2026-03-02", rule: { type: "daily" } }] });
   return { goalId, milestoneId, taskId };
 };
-
-it("keeps the saved-data names from before the app was renamed", async () => {
-  // Changing any of these hides goals people already have.
-  expect(new AppDb().name).toBe("waypoint");
-  const source = await readFile("src/sync/google-api.ts", "utf8");
-  expect(source).toContain('key: "waypointData", value: "1"');
-});
 
 describe("edits", () => {
   it("records what changed and when, and counts saves", async () => {
@@ -108,7 +100,7 @@ describe("closing and coming back", () => {
   });
 });
 
-describe("persistence and backups", () => {
+describe("persistence", () => {
   it("survives closing and reopening the database", async () => {
     const { repo, db, clock } = device();
     const { goalId, taskId } = await seed(repo);
@@ -119,31 +111,6 @@ describe("persistence and backups", () => {
     expect(await again.completions.count()).toBe(1);
     await new Repo(again, clock.now).editGoal(goalId, { title: "Still works" });
     expect((await again.goals.get(goalId))!.title).toBe("Still works");
-  });
-  it("restores a backup onto an empty device, and importing twice adds nothing", async () => {
-    const a = device();
-    const b = device();
-    const { taskId } = await seed(a.repo);
-    await a.repo.mark(taskId, "2026-03-02", "done");
-    const file = await a.repo.exportBackup();
-    await b.repo.importBackup(file);
-    expect(await b.db.tasks.toArray()).toEqual(await a.db.tasks.toArray());
-    expect(await b.repo.importBackup(file)).toEqual({ changes: 0, completions: 0 });
-  });
-  it("refuses files that aren't valid backups and changes nothing", async () => {
-    const { repo, db } = device();
-    for (const bad of ["not json", "null", "{}", '{"app":"waypoint","version":2,"changes":[],"completions":[]}', '{"app":"waypoint","version":1,"changes":[{"id":"x"}],"completions":[]}']) {
-      await expect(repo.importBackup(bad)).rejects.toThrow(/backup/);
-    }
-    expect(await db.changes.count()).toBe(0);
-  });
-  it("erases everything but the client ID", async () => {
-    const { repo, db } = device();
-    await seed(repo);
-    await db.meta.put({ key: "clientId", value: "abc" });
-    await repo.eraseDevice();
-    expect(await db.goals.count()).toBe(0);
-    expect(await db.meta.toArray()).toEqual([{ key: "clientId", value: "abc" }]);
   });
 });
 

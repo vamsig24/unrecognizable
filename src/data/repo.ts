@@ -1,9 +1,8 @@
-import { APP_NAME } from "../app-name";
 import { addDays, dayOf, type Day } from "../core/dates";
 import { activeCompletions, foldRecord, maxClock, nextClock } from "../core/log";
 import { currentRule } from "../core/schedule";
+import type { ImportPlan } from "../storage/data-file";
 import {
-  changeSchema,
   completionSchema,
   goalSchema,
   milestoneSchema,
@@ -258,86 +257,86 @@ export class Repo {
     if (last) await this.undoCompletion(last.id);
   }
 
-  // Sync and backups
+  // The data file
 
-  /**
-   * Adds history from another device or a backup, then rebuilds the affected
-   * records. Safe to repeat: rows already present are ignored.
-   */
-  async merge(incoming: { changes: Change[]; completions: Completion[] }, synced: 0 | 1) {
-    return this.db.transaction("rw", this.tables(), async () => {
-      const fresh = async <T extends { id: string }>(
-        table: { bulkGet(ids: string[]): PromiseLike<(unknown | undefined)[]> },
-        rows: T[],
-      ) => {
-        const unique = [...new Map(rows.map((r) => [r.id, r])).values()];
-        const known = await table.bulkGet(unique.map((r) => r.id));
-        return unique.filter((_, i) => known[i] === undefined);
-      };
-      const changes = await fresh(this.db.changes, incoming.changes);
-      const completions = await fresh(this.db.completions, incoming.completions);
-      await this.db.changes.bulkAdd(changes.map((c) => ({ ...c, synced })));
-      await this.db.completions.bulkAdd(completions.map((c) => ({ ...c, synced })));
+  /** Adds history rows, then rebuilds the records they affect. Rows already here are ignored. */
+  private async merge(incoming: { changes: Change[]; completions: Completion[] }) {
+    const { changes, completions } = this.db;
+    const fresh = async <T extends { id: string }>(table: { bulkGet(ids: string[]): PromiseLike<unknown[]> }, rows: T[]) => {
+      const known = await table.bulkGet(rows.map((r) => r.id));
+      return rows.filter((_, i) => known[i] === undefined).map((r) => ({ ...r, synced: 0 as const }));
+    };
+    const newChanges = await fresh(changes, incoming.changes);
+    const newCompletions = await fresh(completions, incoming.completions);
+    await changes.bulkAdd(newChanges);
+    await completions.bulkAdd(newCompletions);
+    const touched = new Map(newChanges.map((c) => [`${c.entity}:${c.entityId}`, c]));
+    for (const { entity, entityId } of touched.values()) {
+      const log = await changes.where("[entity+entityId]").equals([entity, entityId]).toArray();
+      const record = foldRecord(entity, entityId, log);
+      if (record) await (tableFor(this.db, entity) as AppDb["goals"]).put(record as Goal);
+    }
+    await this.catchUpClock([...newChanges, ...newCompletions]);
+  }
+  private async catchUpClock(rows: { clock: string }[]) {
+    const last = (await getMeta<string>(this.db, "clock")) ?? "";
+    const seen = maxClock(rows.map((r) => r.clock), last);
+    if (seen > last) await setMeta(this.db, "clock", seen);
+  }
 
-      const touched = new Map(changes.map((c) => [`${c.entity}:${c.entityId}`, c]));
-      for (const { entity, entityId } of touched.values()) {
-        const log = await this.db.changes.where("[entity+entityId]").equals([entity, entityId]).toArray();
-        const record = foldRecord(entity, entityId, log);
-        if (record) await (tableFor(this.db, entity) as AppDb["goals"]).put(record as Goal);
-      }
-      const last = (await getMeta<string>(this.db, "clock")) ?? "";
-      const seen = maxClock([...changes, ...completions].map((r) => r.clock), last);
-      if (seen > last) await setMeta(this.db, "clock", seen);
-      return { changes: changes.length, completions: completions.length };
+  /** Carries out an import worked out by `planImport`. Every change it makes is logged. */
+  async applyImport({ changes, completions, edits, marks, undo }: ImportPlan, removed: { entity: Entity; id: string }[] = []) {
+    await this.db.transaction("rw", this.tables(), async () => {
+      await this.merge({ changes, completions });
+      for (const { entity, id, action, fields } of edits) await this.save(entity, id, action, fields);
+      for (const id of undo) await this.undoCompletion(id);
+      for (const { taskId, date, type } of marks) await this.addCompletion({ taskId, date, type });
+      for (const { entity, id } of removed) await this.save(entity, id, "delete", { deleted: true });
     });
   }
 
-  async exportBackup(): Promise<string> {
-    const strip = <T extends { synced: 0 | 1 }>({ synced: _synced, ...row }: T) => row;
-    const [changes, completions] = await Promise.all([
-      this.db.changes.orderBy("clock").toArray(),
-      this.db.completions.orderBy("clock").toArray(),
-    ]);
-    return JSON.stringify(
-      {
-        app: "waypoint",
-        version: 1,
-        exportedAt: this.now().toISOString(),
-        changes: changes.map(strip),
-        completions: completions.map(strip),
-      },
-      null,
-      2,
-    );
-  }
-
-  /** Merges a backup into what's here. Existing data is never replaced. */
-  async importBackup(text: string) {
-    let data: unknown;
-    try {
-      data = JSON.parse(text);
-    } catch {
-      throw new Error(`That file isn't a backup from ${APP_NAME}.`);
-    }
-    const file = data as { app?: unknown; version?: unknown; changes?: unknown; completions?: unknown };
-    if (file?.app !== "waypoint" || !Array.isArray(file.changes) || !Array.isArray(file.completions)) {
-      throw new Error(`That file isn't a backup from ${APP_NAME}.`);
-    }
-    if (file.version !== 1) throw new Error(`That backup was made by a newer version of ${APP_NAME}.`);
-    const changes = changeSchema.array().safeParse(file.changes);
-    const completions = completionSchema.array().safeParse(file.completions);
-    if (!changes.success || !completions.success) {
-      throw new Error("That backup is damaged, so nothing was imported.");
-    }
-    return this.merge({ changes: changes.data, completions: completions.data }, 0);
-  }
-
-  /** Clears everything except the Google client ID, which belongs to this copy of the app. */
-  async eraseDevice() {
+  /**
+   * Makes this browser match the data file. Only rows that never reached the file are kept,
+   * so replacing the file with an older copy really does go back to it.
+   */
+  async loadFile(file: { changes: Change[]; completions: Completion[] }) {
+    const { goals, milestones, tasks, settings, changes, completions } = this.db;
     await this.db.transaction("rw", this.tables(), async () => {
-      const clientId = await getMeta<string>(this.db, "clientId");
+      const keptChanges = await changes.where("synced").equals(0).toArray();
+      const keptCompletions = await completions.where("synced").equals(0).toArray();
+      for (const table of [goals, milestones, tasks, settings, changes, completions]) await table.clear();
+      await changes.bulkPut([...keptChanges, ...file.changes.map((c) => ({ ...c, synced: 1 as const }))]);
+      await completions.bulkPut([...keptCompletions, ...file.completions.map((c) => ({ ...c, synced: 1 as const }))]);
+      const logs = new Map<string, Change[]>();
+      for (const c of [...file.changes, ...keptChanges]) {
+        const key = `${c.entity}:${c.entityId}`;
+        const log = logs.get(key);
+        if (log) log.push(c);
+        else logs.set(key, [c]);
+      }
+      for (const log of logs.values()) {
+        const record = foldRecord(log[0]!.entity, log[0]!.entityId, log);
+        if (record) await (tableFor(this.db, log[0]!.entity) as AppDb["goals"]).put(record as Goal);
+      }
+      await this.catchUpClock([...file.changes, ...file.completions]);
+      // Set again once hand edits are in too. Until then, the file counts as not yet read.
+      await this.db.meta.delete("fileTag");
+    });
+  }
+
+  async markSaved(rows: { changes: string[]; completions: string[] }, tag: string) {
+    await this.db.transaction("rw", this.tables(), async () => {
+      await this.db.changes.where("id").anyOf(rows.changes).modify({ synced: 1 });
+      await this.db.completions.where("id").anyOf(rows.completions).modify({ synced: 1 });
+      await setMeta(this.db, "fileTag", tag);
+      await setMeta(this.db, "savedAt", this.now().toISOString());
+    });
+  }
+
+  /** Clears everything held in this browser. */
+  async clear() {
+    await this.db.transaction("rw", this.tables(), async () => {
       for (const table of this.tables()) await table.clear();
-      if (clientId) await setMeta(this.db, "clientId", clientId);
     });
   }
 }

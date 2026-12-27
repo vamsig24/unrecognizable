@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { isDay } from "./dates";
 
+// The page's security policy blocks generated code, so Zod shouldn't try to use it.
+z.config({ jitless: true });
+
 export const LIMITS = { title: 200, text: 4000 } as const;
 
 export const CATEGORIES = [
@@ -31,7 +34,7 @@ export const ruleSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("weekdays"),
     days: z.array(z.number().int().min(0).max(6)).min(1),
-    every: z.number().int().min(1).max(52),
+    every: z.number().int().min(1).max(52).default(1),
   }),
   z.object({ type: z.literal("interval"), every: z.number().int().min(1).max(365) }),
   /** A day of the month. Short months use their last day. */

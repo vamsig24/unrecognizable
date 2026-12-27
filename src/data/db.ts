@@ -1,8 +1,13 @@
 import Dexie, { type Table } from "dexie";
 import type { Change, Completion, Goal, Milestone, Settings, Task } from "../core/types";
 
+/** 1 once the row is in the data file. */
 export type Synced = { synced: 0 | 1 };
 
+/**
+ * The browser's working copy. The data file is the real one: see `storage/store.ts`.
+ * Changes wait here until they're in the file, so nothing is lost if the server is stopped.
+ */
 export class AppDb extends Dexie {
   goals!: Table<Goal, string>;
   milestones!: Table<Milestone, string>;
@@ -12,7 +17,7 @@ export class AppDb extends Dexie {
   completions!: Table<Completion & Synced, string>;
   meta!: Table<{ key: string; value: unknown }, string>;
 
-  constructor(name = "waypoint") {
+  constructor(name = "unrecognizable-local") {
     super(name);
     this.version(1).stores({
       goals: "id",

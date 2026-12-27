@@ -1,6 +1,5 @@
 node_modules/
 dist/
-dev-dist/
 coverage/
 *.log
 
@@ -8,10 +7,13 @@ coverage/
 .env
 .env.*
 !.env.example
-client_secret*.json
 
-# Exported personal data
+# Your goals: never commit these
+data/*
+!data/.gitkeep
+data-dev/
 *-backup-*.json
+unrecognizable*.json
 
 # Tool settings for this computer
 .claude/

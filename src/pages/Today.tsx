@@ -10,6 +10,7 @@ import { GoalForm, TaskForm } from "../ui/forms";
 import { Button, CategoryTag, cx, Empty, Page, percent, Section } from "../ui/kit";
 import { TaskDialog } from "../ui/TaskDialog";
 import { TaskRow } from "../ui/TaskRow";
+import { ImportButton } from "../ui/Import";
 import { Trail } from "../ui/Trail";
 
 const TaskList = ({ items, onOpen }: { items: AgendaItem[]; onOpen: (id: string) => void }) => {
@@ -73,9 +74,12 @@ export const Today = () => {
         <Empty
           title="Set your first goal"
           action={
-            <Button variant="primary" onClick={() => setAdding("goal")}>
-              <Plus size={16} aria-hidden /> New goal
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="primary" onClick={() => setAdding("goal")}>
+                <Plus size={16} aria-hidden /> New goal
+              </Button>
+              <ImportButton />
+            </div>
           }
         >
           Break it into milestones, add the tasks that get you there, and today's list builds itself.
