@@ -1,0 +1,4 @@
+# Keep Linux line endings on Windows, so scripts and containers work.
+* text=auto eol=lf
+*.pdf binary
+*.png binary

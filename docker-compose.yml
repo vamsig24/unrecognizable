@@ -1,0 +1,20 @@
+name: unrecognizable
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+    image: unrecognizable
+    ports:
+      # Only this computer can open it. Google sign-in needs the address to stay the same.
+      - "127.0.0.1:${APP_PORT:-5173}:8080"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
