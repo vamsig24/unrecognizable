@@ -10,7 +10,8 @@ coverage/
 !.env.example
 client_secret*.json
 
-# Exported personal data
+# Personal data: exported backups, and goals saved by the local files version (the local-json branch)
+/data/
 *-backup-*.json
 
 # Tool settings for this computer

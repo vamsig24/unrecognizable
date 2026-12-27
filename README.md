@@ -1,12 +1,27 @@
-# Unrecognizable
+# Unrecognizable (Google Sheets version)
 
 Break goals into milestones and tasks, and see what to do today. It runs on your own computer with Docker, on Windows, macOS or Linux. Your goals stay in your browser and, if you sign in, in a Google Sheet in your own Drive. It's free, and it starts empty.
+
+This is the `main` branch. To save to files on your computer instead, without Google, see [Two versions](#two-versions).
 
 **New here?** Follow the three steps below, then read the [user guide (PDF)](docs/Unrecognizable-User-Guide.pdf) to see how each screen works.
 
 1. [Install Docker](#1-install-docker)
 2. [Start the app](#2-start-the-app)
 3. [Connect Google Sheets](#3-connect-google-sheets-optional) (optional)
+
+## Two versions
+
+Both have the same screens and features, and they can run side by side. Only where your goals are saved is different.
+
+| | Google Sheets version | Local files version |
+| --- | --- | --- |
+| Goals are saved in | Your browser and, if you sign in, your own Google Sheet | A JSON file on your computer |
+| Choose it if you want | The same goals on more than one computer | No account or setup, and files you can open and edit |
+| Address | <http://localhost:5173> | <http://localhost:5175> |
+| Branch | [`main`](https://github.com/vamsig24/unrecognizable/tree/main) | [`local-json`](https://github.com/vamsig24/unrecognizable/tree/local-json) |
+| Install steps | [README](https://github.com/vamsig24/unrecognizable/blob/main/README.md) | [README](https://github.com/vamsig24/unrecognizable/blob/local-json/README.md) |
+| How to use it | [User guide (PDF)](https://github.com/vamsig24/unrecognizable/blob/main/docs/Unrecognizable-User-Guide.pdf) | [User guide (PDF)](https://github.com/vamsig24/unrecognizable/blob/local-json/docs/Unrecognizable-User-Guide.pdf) |
 
 ## 1. Install Docker
 
